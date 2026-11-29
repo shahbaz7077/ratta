@@ -22,11 +22,8 @@ app.get("/health", (req, res) => {
   res.status(dbReady ? 200 : 503).json({ status: dbReady ? "ok" : "db not connected" });
 });
 
-const allowed = [
-  (process.env.FRONTEND_URL || "").replace(/\/$/, ""),
-  "http://localhost:3000",
-];
-app.use(cors({ origin: allowed }));
+const frontend = (process.env.FRONTEND_URL || "").replace(/\/$/, "");
+app.use(cors({ origin: frontend }));
 
 app.listen(PORT, () => console.log("Server running on port " + PORT));
 
