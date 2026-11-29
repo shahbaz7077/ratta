@@ -15,6 +15,20 @@ app.use((err, req, res, next) => {
   res.status(400).json({ message: err.message });
 });
 
+const PORT = process.env.PORT || 5000;
+
+app.get("/health", (req, res) => {
+  const dbReady = mongoose.connection.readyState === 1;
+  res.status(dbReady ? 200 : 503).json({ status: dbReady ? "ok" : "db not connected" });
+});
+
+app.listen(PORT, () => console.log("Server running on port " + PORT));
+
+mongoose
+  .connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 10000 })
+  .then(() => console.log("MongoDB connected: " + mongoose.connection.name))
+  .catch((err) => console.error("MongoDB connection failed:", err.message));
+
 mongoose
   .connect(process.env.MONGO_URI)
   .then(() => {
