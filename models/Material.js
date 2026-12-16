@@ -13,6 +13,7 @@ const materialSchema = new mongoose.Schema(
     publicId: { type: String, required: true },
     resourceType: String,
     format: String,
+    indexStatus: { type: String, enum: ["pending", "done", "failed"], default: "pending" },
   },
   { timestamps: true }
 );

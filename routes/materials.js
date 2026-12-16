@@ -2,6 +2,8 @@ const router = require("express").Router();
 const multer = require("multer");
 const cloudinary = require("../config/cloudinary");
 const Material = require("../models/Material");
+const Chunk = require("../models/chunk");
+const { indexMaterial } = require("../services/indexer");
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -41,7 +43,8 @@ router.post("/", upload.single("file"), async (req, res) => {
       format: result.format,
     });
 
-    res.status(201).json(material);
+   res.status(201).json(material);
+indexMaterial(material, req.file.buffer, req.file.mimetype); // background mein
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -77,6 +80,7 @@ router.delete("/:id", async (req, res) => {
       resource_type: material.resourceType || "image",
     });
     await material.deleteOne();
+    await Chunk.deleteMany({ materialId: material._id });
 
     res.json({ message: "Deleted" });
   } catch (err) {

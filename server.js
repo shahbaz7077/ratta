@@ -10,6 +10,7 @@ app.use(express.json());
 
 app.get("/health", (req, res) => res.send("ok"));
 app.use("/api/materials", require("./routes/materials"));
+app.use("/api/rag", require("./routes/rag"));
 
 app.use((err, req, res, next) => {
   res.status(400).json({ message: err.message });
