@@ -12,6 +12,8 @@ function chunkText(text, size = 900, overlap = 150) {
   return chunks;
 }
 
+
+
 async function indexMaterial(material, buffer, mimeType) {
   try {
     const text = await extractText(buffer, mimeType);
@@ -24,13 +26,14 @@ async function indexMaterial(material, buffer, mimeType) {
         materialId: material._id,
         title: material.title,
         semester: material.semester,
+        idx: i,
         text: t,
         embedding: vectors[i],
       }))
     );
     await Material.findByIdAndUpdate(material._id, { indexStatus: "done" });
   } catch (err) {
-    console.error("Indexing failed:", err.message);
+    console.error("INDEXING ERROR:", err);
     await Material.findByIdAndUpdate(material._id, { indexStatus: "failed" });
   }
 }

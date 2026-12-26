@@ -2,16 +2,33 @@ const KEY = process.env.GEMINI_API_KEY;
 const BASE = "https://generativelanguage.googleapis.com/v1beta";
 const EMBED_MODEL = process.env.GEMINI_EMBED_MODEL || "gemini-embedding-001";
 const CHAT_MODEL = process.env.GEMINI_CHAT_MODEL || "gemini-2.5-flash";
+async function call(path, body, timeoutMs = 60000, retries = 2) {
+  let lastErr;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(`${BASE}/${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": KEY },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const data = await res.json();
+      if (res.ok) return data;
 
-async function call(path, body) {
-  const res = await fetch(`${BASE}/${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": KEY },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error?.message || "Gemini error");
-  return data;
+      const msg = data.error?.message || `Gemini error ${res.status}`;
+      if (res.status !== 429 && res.status < 500) {
+        const e = new Error(msg);
+        e.fatal = true; // galat key/request: retry ka faida nahi
+        throw e;
+      }
+      lastErr = new Error(msg);
+    } catch (err) {
+      if (err.fatal) throw err;
+      lastErr = err;
+    }
+    await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
+  }
+  throw lastErr;
 }
 
 const textOf = (data) =>

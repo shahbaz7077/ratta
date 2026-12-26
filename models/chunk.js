@@ -6,6 +6,7 @@ const chunkSchema = new mongoose.Schema({
   semester: Number,
   text: String,
   embedding: [Number],
+  idx : Number,
 });
 
 module.exports = mongoose.model("Chunk", chunkSchema);
