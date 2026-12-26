@@ -14,6 +14,7 @@ const materialSchema = new mongoose.Schema(
     resourceType: String,
     format: String,
     indexStatus: { type: String, enum: ["pending", "done", "failed"], default: "pending" },
+    indexError: String,
   },
   { timestamps: true }
 );

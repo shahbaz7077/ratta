@@ -1,17 +1,18 @@
 const router = require("express").Router();
 const multer = require("multer");
+const mongoose = require("mongoose");
 const cloudinary = require("../config/cloudinary");
 const Material = require("../models/Material");
 const Chunk = require("../models/chunk");
-const { indexMaterial } = require("../services/indexer");
+
+const TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
 
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
-    const ok =
-      file.mimetype === "application/pdf" || file.mimetype.startsWith("image/");
-    cb(ok ? null : new Error("Only PDF or image files allowed"), ok);
+    const ok = TYPES.includes(file.mimetype);
+    cb(ok ? null : new Error("Only PDF, JPG, PNG or WEBP files allowed"), ok);
   },
 });
 
@@ -27,26 +28,38 @@ const uploadToCloudinary = (buffer) =>
 
 // POST /api/materials
 router.post("/", upload.single("file"), async (req, res) => {
+  let result;
   try {
-    const { title, semester, type } = req.body;
+    const { title, semester, type } = req.body || {};
     if (!req.file) return res.status(400).json({ message: "File is required" });
 
-    const result = await uploadToCloudinary(req.file.buffer);
-
-    const material = await Material.create({
+    // Cloudinary par upload se pehle fields check karo
+    const material = new Material({
       title,
       semester: Number(semester),
       type,
+      fileUrl: "pending",
+      publicId: "pending",
+    });
+    await material.validate();
+
+    result = await uploadToCloudinary(req.file.buffer);
+    material.set({
       fileUrl: result.secure_url,
       publicId: result.public_id,
       resourceType: result.resource_type,
       format: result.format,
     });
+    await material.save();
 
-   res.status(201).json(material);
-indexMaterial(material, req.file.buffer, req.file.mimetype); // background mein
+    res.status(201).json(material);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    if (result) {
+      await cloudinary.uploader
+        .destroy(result.public_id, { resource_type: result.resource_type })
+        .catch(() => {});
+    }
+    res.status(err.name === "ValidationError" ? 400 : 500).json({ message: err.message });
   }
 });
 
@@ -57,11 +70,11 @@ router.get("/", async (req, res) => {
     const query = {};
 
     if (search) {
-      const safe = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const safe = String(search).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       query.title = { $regex: safe, $options: "i" };
     }
     if (type && type !== "all") query.type = type;
-    if (semester) query.semester = Number(semester);
+    if (semester && Number(semester)) query.semester = Number(semester);
 
     const items = await Material.find(query).sort({ createdAt: -1 });
     res.json(items);
@@ -73,6 +86,9 @@ router.get("/", async (req, res) => {
 // DELETE /api/materials/:id
 router.delete("/:id", async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: "Not found" });
+    }
     const material = await Material.findById(req.params.id);
     if (!material) return res.status(404).json({ message: "Not found" });
 
